@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>シンプルメダルゲーム</title>
+<style>
+  body {
+    background: #222;
+    color: #eee;
+    font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+    margin: 0; padding: 0;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    user-select: none;
+    overflow: hidden;
+  }
+  #header {
+    height: 50px;
+    background: #111;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    padding: 0 15px;
+    font-size: 18px;
+    font-weight: bold;
+    position: relative;
+  }
+  #add-medal-btn {
+    position: absolute;
+    left: 15px;
+    top: 50%;
+    transform: translateY(-50%);
+    padding: 6px 12px;
+    font-size: 14px;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    background: #0a0;
+    color: #eee;
+    user-select: none;
+    transition: background 0.3s;
+  }
+  #add-medal-btn:hover {
+    background: #0c0;
+  }
+  #main {
+    flex: 1;
+    background: #333;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    overflow: hidden;
+  }
+  #bet-selector {
+    margin-bottom: 20px;
+  }
+  #bet-selector button {
+    margin: 0 5px;
+    padding: 10px 15px;
+    font-size: 16px;
+    border-radius: 6px;
+    border: none;
+    cursor: pointer;
+    background: #555;
+    color: #eee;
+    transition: background 0.3s;
+  }
+  #bet-selector button:hover {
+    background: #777;
+  }
+  #reels {
+    display: flex;
+    gap: 25px;
+    font-size: 48px;
+    font-weight: bold;
+    color: #fff;
+    user-select: none;
+    min-width: 250px;
+    justify-content: center;
+  }
+  .reel {
+    width: 80px;
+    height: 80px;
+    background: #000;
+    border-radius: 15px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 0 10px #0ff;
+  }
+  #result {
+    margin-top: 30px;
+    font-size: 22px;
+    font-weight: bold;
+    min-height: 50px;
+    text-align: center;
+    white-space: pre-line;
+  }
+  #small-win, #medium-win, #big-win, #mega-win, #special-win {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    font-weight: 900;
+    color: gold;
+    text-shadow: 0 0 10px gold, 0 0 20px orange;
+    pointer-events: none;
+    user-select: none;
+    display: none;
+    z-index: 10;
+    font-size: 48px;
+    animation: flash 1s infinite alternate;
+  }
+  #medium-win {
+    font-size: 36px;
+    color: #0ff;
+    text-shadow: 0 0 8px #0ff, 0 0 16px #0ff;
+  }
+  #small-win {
+    font-size: 28px;
+    color: #8f8;
+    text-shadow: 0 0 6px #8f8, 0 0 12px #8f8;
+  }
+  #mega-win {
+    font-size: 64px;
+    color: #ff1493;
+    text-shadow:
+      0 0 20px #ff1493,
+      0 0 40px #ff1493,
+      0 0 60px #ff1493,
+      0 0 80px #ff1493,
+      0 0 100px #ff1493;
+  }
+  #special-win {
+    font-size: 56px;
+    color: #00ffff;
+    text-shadow:
+      0 0 15px #00ffff,
+      0 0 30px #00ffff,
+      0 0 45px #00ffff,
+      0 0 60px #00ffff,
+      0 0 75px #00ffff;
+  }
+  @keyframes flash {
+    from {text-shadow: 0 0 10px gold, 0 0 20px orange;}
+    to {text-shadow: 0 0 30px gold, 0 0 40px orange;}
+  }
+</style>
+</head>
+<body>
+
+<div id="header">
+  <button id="add-medal-btn" title="押すたびにメダルが1枚増えます">メダル+1</button>
+  メダル: <span id="medal-count">50</span> 枚
+</div>
+
+<div id="main">
+  <div id="bet-selector">
+    掛け金を選んでください：
+    <button data-bet="1">1</button>
+    <button data-bet="5">5</button>
+    <button data-bet="10">10</button>
+    <button data-bet="25">25</button>
+    <button data-bet="50">50</button>
+    <button data-bet="100">100</button>
+    <button data-bet="500">500</button>
+  </div>
+
+  <div id="reels">
+    <div class="reel">-</div>
+    <div class="reel">-</div>
+    <div class="reel">-</div>
+  </div>
+
+  <div id="result"></div>
+
+  <div id="small-win">👍 2倍以上ゲット！</div>
+  <div id="medium-win">🎉 5倍以上ゲット！🎉</div>
+  <div id="big-win">🎆 10倍以上ゲット！🎆</div>
+  <div id="mega-win">🚀 100倍以上 超大当たり！🚀</div>
+  <div id="special-win">🌟 スーパー激レア！0.1が10に変身！🌟</div>
+</div>
+
+<script>
+(() => {
+  const medalCountEl = document.getElementById("medal-count");
+  const betButtons = document.querySelectorAll("#bet-selector button");
+  const reels = document.querySelectorAll(".reel");
+  const resultEl = document.getElementById("result");
+  const smallWinEl = document.getElementById("small-win");
+  const mediumWinEl = document.getElementById("medium-win");
+  const bigWinEl = document.getElementById("big-win");
+  const megaWinEl = document.getElementById("mega-win");
+  const specialWinEl = document.getElementById("special-win");
+  const addMedalBtn = document.getElementById("add-medal-btn");
+
+  let medal = 50;
+  let isPlaying = false;
+
+  const numbers = [
+    {value: 0.1, weight: 250},
+    {value: 0.2, weight: 200},
+    {value: 0.5, weight: 160},
+    {value: 1, weight: 140},
+    {value: 2, weight: 90},
+    {value: 5, weight: 70},
+    {value: 10, weight: 60},
+    {value: 50, weight: 30},
+  ];
+
+  function weightedRandom(arr) {
+    let total = arr.reduce((sum, item) => sum + item.weight, 0);
+    let r = Math.random() * total;
+    for(let item of arr) {
+      if(r < item.weight) return item.value;
+      r -= item.weight;
+    }
+    return arr[arr.length - 1].value;
+  }
+
+  function updateMedal() {
+    medalCountEl.textContent = medal;
+  }
+
+  function hideAllEffects() {
+    smallWinEl.style.display = "none";
+    mediumWinEl.style.display = "none";
+    bigWinEl.style.display = "none";
+    megaWinEl.style.display = "none";
+    specialWinEl.style.display = "none";
+  }
+
+  function showEffectByMultiplier(multiplier) {
+    hideAllEffects();
+    if (multiplier >= 100) {
+      megaWinEl.style.display = "block";
+    } else if (multiplier >= 10) {
+      bigWinEl.style.display = "block";
+    } else if (multiplier >= 5) {
+      mediumWinEl.style.display = "block";
+    } else if (multiplier >= 2) {
+      smallWinEl.style.display = "block";
+    }
+  }
+
+  function animateReels(callback) {
+    let iterations = 20;
+    let interval = 50;
+    let count = 0;
+
+    const intervalId = setInterval(() => {
+      reels.forEach(r => {
+        r.textContent = numbers[Math.floor(Math.random() * numbers.length)].value;
+      });
+      count++;
+      if(count >= iterations) {
+        clearInterval(intervalId);
+        callback();
+      }
+    }, interval);
+  }
+
+  function startSpin(bet) {
+    if (isPlaying) return;
+    if (bet > medal) {
+      resultEl.textContent = "メダルが足りません。";
+      return;
+    }
+    isPlaying = true;
+    hideAllEffects();
+    resultEl.textContent = "抽選中...";
+    medal -= bet;
+    updateMedal();
+
+    animateReels(() => {
+      let results = [];
+      for(let i=0; i<3; i++) {
+        results.push(weightedRandom(numbers));
+      }
+
+      // 0.1がある場合10%の確率で10に変身＆演出
+      let specialTriggered = false;
+      for(let i=0; i<results.length; i++) {
+        if(results[i] === 0.1 && Math.random() < 0.10) {
+          results[i] = 10;
+          specialTriggered = true;
+        }
+      }
+
+      reels.forEach((r,i) => r.textContent = results[i]);
+
+      let multiplier = results.reduce((a,b) => a*b, 1);
+      let payout = Math.floor(bet * multiplier);
+
+      if(specialTriggered) {
+        specialWinEl.style.display = "block";
+      }
+
+      if(multiplier >= 2) {
+        showEffectByMultiplier(multiplier);
+      } else {
+        hideAllEffects();
+      }
+
+      medal += payout;
+      updateMedal();
+
+      resultEl.textContent = 
+        `抽選結果: ${results.join(" × ")} = ${multiplier.toFixed(2)}倍\n` +
+        `掛け金: ${bet} × ${multiplier.toFixed(2)} = 獲得メダル: ${payout}枚`;
+
+      isPlaying = false;
+    });
+  }
+
+  betButtons.forEach(btn => {
+    btn.addEventListener("click", () => {
+      const bet = Number(btn.dataset.bet);
+      startSpin(bet);
+    });
+  });
+
+  addMedalBtn.addEventListener("click", () => {
+    medal++;
+    updateMedal();
+  });
+
+  updateMedal();
+})();
+</script>
+
+</body>
+</html>
